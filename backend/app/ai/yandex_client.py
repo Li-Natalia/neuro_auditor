@@ -1,4 +1,4 @@
-"""YandexGPT client — Yandex AI Studio Responses API via the OpenAI SDK.
+"""Yandex AI Studio client — Responses API and Files API via the OpenAI SDK.
 
 Client: ``openai.OpenAI(api_key=..., project=<folder_id>, base_url=".../v1")`` (the folder
 goes into ``project``; no custom headers). Dialog context is kept with
@@ -6,7 +6,7 @@ goes into ``project``; no custom headers). Dialog context is kept with
 the next turn. Code Interpreter mode uploads the workbook via the Files API and attaches it
 to an auto-created container.
 
-Docs: https://aistudio.yandex.ru/docs/ru/ai-studio/concepts/openai-compatibility
+Docs: https://aistudio.yandex.ru/ru/docs/ai-studio/concepts/api
 """
 from __future__ import annotations
 
@@ -43,6 +43,25 @@ class YandexReply(NamedTuple):
     # True when the stored previous_response_id was rejected and the dialog chain restarted.
     context_reset: bool = False
     artifacts: tuple[Artifact, ...] = ()
+    incomplete: bool = False
+    incomplete_reason: str | None = None
+
+
+def _is_file_not_found(exc: Exception) -> bool:
+    """True when a 404 NotFoundError refers to a missing attached file rather than previous_response_id."""
+    if not (_OPENAI_OK and isinstance(exc, openai.NotFoundError)):
+        return False
+    msg = str(exc).lower()
+    return "file" in msg and "previous_response" not in msg
+
+
+def _extract_incomplete(response: Any, model_uri: str) -> tuple[bool, str | None]:
+    """Check whether Responses API returned ``status == 'incomplete'`` and log the reason."""
+    if getattr(response, "status", None) != "incomplete":
+        return False, None
+    reason = getattr(getattr(response, "incomplete_details", None), "reason", None)
+    logger.warning("Ответ Yandex AI Studio неполный (reason=%s, model=%s)", reason, model_uri)
+    return True, reason
 
 
 def yandex_configured() -> bool:
@@ -59,7 +78,11 @@ def _model_uri(folder_id: str, model: str) -> str:
 
 
 class YandexGPTClient:
-    """Thin wrapper around the OpenAI SDK configured for Yandex AI Studio."""
+    """Thin wrapper around the OpenAI SDK configured for Yandex AI Studio.
+
+    Kept under the ``YandexGPTClient`` name for backwards compatibility across callers;
+    works with any Responses-API model in Yandex AI Studio (e.g. DeepSeek V4.1 Flash).
+    """
 
     def __init__(
         self,
@@ -95,6 +118,10 @@ class YandexGPTClient:
                 )
                 return response, False
             except (openai.BadRequestError, openai.NotFoundError) as exc:
+                if params.get("tools") and _is_file_not_found(exc):
+                    # In Code Interpreter mode a 404 referring to a file means the uploaded
+                    # workbook is gone; don't waste a retry resetting previous_response_id.
+                    raise
                 logger.warning(
                     "Yandex отклонил previous_response_id (%s: %s) — перезапуск цепочки диалога",
                     type(exc).__name__, exc,
@@ -112,7 +139,7 @@ class YandexGPTClient:
         max_output_tokens: int | None = None,
     ) -> YandexReply:
         """Answer a question with the document context in ``instructions``."""
-        logger.debug("Запрос к YandexGPT (%s), контекст: %s", self._model_uri, bool(previous_response_id))
+        logger.debug("Запрос к Yandex AI Studio (%s), контекст: %s", self._model_uri, bool(previous_response_id))
         response, reset = self._create(
             previous_response_id,
             model=self._model_uri,
@@ -122,7 +149,14 @@ class YandexGPTClient:
             max_output_tokens=settings.AI_MAX_TOKENS if max_output_tokens is None else max_output_tokens,
             store=True,
         )
-        return YandexReply((response.output_text or "").strip(), response.id, reset)
+        incomplete, reason = _extract_incomplete(response, self._model_uri)
+        return YandexReply(
+            (response.output_text or "").strip(),
+            response.id,
+            reset,
+            incomplete=incomplete,
+            incomplete_reason=reason,
+        )
 
     # ----------------------------------------------------------------- files
     def upload_file(self, path: str, *, purpose: str, filename: str | None = None) -> str:
@@ -160,7 +194,7 @@ class YandexGPTClient:
         """Let the model analyse the attached files in an auto-created container."""
         tools = [{"type": "code_interpreter", "container": {"type": "auto", "file_ids": list(file_ids)}}]
         logger.debug(
-            "Запрос к YandexGPT Code Interpreter (%s), файлов: %d, контекст: %s",
+            "Запрос к Yandex AI Studio Code Interpreter (%s), файлов: %d, контекст: %s",
             self._ci_model_uri, len(file_ids), bool(previous_response_id),
         )
         response, reset = self._create(
@@ -172,12 +206,18 @@ class YandexGPTClient:
             tool_choice="auto",
             include=["code_interpreter_call.outputs"],
             temperature=settings.AI_TEMPERATURE if temperature is None else temperature,
-            max_output_tokens=settings.AI_MAX_TOKENS if max_output_tokens is None else max_output_tokens,
+            max_output_tokens=settings.AI_CI_MAX_TOKENS if max_output_tokens is None else max_output_tokens,
             store=True,
             timeout=settings.AI_CI_TIMEOUT_SECONDS,
         )
+        incomplete, reason = _extract_incomplete(response, self._ci_model_uri)
         return YandexReply(
-            (response.output_text or "").strip(), response.id, reset, _collect_artifacts(response)
+            (response.output_text or "").strip(),
+            response.id,
+            reset,
+            _collect_artifacts(response),
+            incomplete=incomplete,
+            incomplete_reason=reason,
         )
 
 
@@ -217,5 +257,8 @@ def _resolve_yandex_client() -> YandexGPTClient:
 
 @lru_cache(maxsize=1)
 def get_yandex_client() -> YandexGPTClient:
-    """Return a cached YandexGPT client built from settings."""
+    """Return a cached Yandex AI Studio client built from settings."""
     return _resolve_yandex_client()
+
+
+YandexAIStudioClient = YandexGPTClient

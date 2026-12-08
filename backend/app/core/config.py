@@ -47,22 +47,23 @@ class Settings(BaseSettings):
     MAX_UPLOAD_SIZE_MB: int = 20
     ALLOWED_EXTENSIONS: str = "xlsx,xls"
 
-    # --- Yandex AI Studio: YandexGPT via the OpenAI SDK (Responses API) ---
+    # --- Yandex AI Studio (DeepSeek V4.1 Flash) via the OpenAI SDK (Responses API) ---
     AI_BASE_URL: str = "https://ai.api.cloud.yandex.net/v1"
     AI_YC_API_KEY: str = ""
     AI_YC_FOLDER_ID: str = ""
     # Model name inside the folder; composed into gpt://<folder>/<model> (or pass a full gpt:// URI)
-    AI_MODEL: str = "yandexgpt/latest"
+    AI_MODEL: str = "deepseek-v4.1-flash"
     AI_TEMPERATURE: float = 0.2
     AI_MAX_TOKENS: int = 2000  # mapped to Responses API `max_output_tokens`
     AI_TIMEOUT_SECONDS: float = 60
 
     # Code Interpreter chat mode (Files API + Responses API tool). Off by default in code;
-    # .env.example enables it and points AI_CI_MODEL at a model known to support the tool.
+    # .env.example enables it and reuses AI_MODEL (or AI_CI_MODEL override).
     AI_CODE_INTERPRETER_ENABLED: bool = False
     AI_CI_MODEL: str = ""  # empty -> AI_MODEL
     AI_CI_FILE_PURPOSE: str = "user_data"
-    # Code Interpreter answers take 1–3 minutes (Qwen + several code executions)
+    AI_CI_MAX_TOKENS: int = 12000  # mapped to Responses API `max_output_tokens` in Code Interpreter
+    # Code Interpreter answers may take 1–3 minutes across multiple code executions
     AI_CI_TIMEOUT_SECONDS: float = 300
 
     # CORS
