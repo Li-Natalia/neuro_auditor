@@ -1,4 +1,7 @@
-"""Unit tests for security helpers."""
+"""Unit tests for security helpers and auth request schemas."""
+import pytest
+from pydantic import ValidationError
+
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -6,6 +9,7 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
+from app.schemas.auth import RegisterRequest
 
 
 def test_password_hash_and_verify():
@@ -30,3 +34,23 @@ def test_refresh_token_type():
     payload = decode_token(token)
     assert payload is not None
     assert payload["type"] == "refresh"
+
+
+def test_register_request_rejects_mismatched_passwords():
+    with pytest.raises(ValidationError, match="Пароли не совпадают"):
+        RegisterRequest(
+            name="Иван Иванов",
+            email="ivan@example.com",
+            password="password123",
+            confirmPassword="password456",
+        )
+
+
+def test_register_request_accepts_matching_passwords():
+    req = RegisterRequest(
+        name="Иван Иванов",
+        email="ivan@example.com",
+        password="password123",
+        confirmPassword="password123",
+    )
+    assert req.password == req.confirmPassword
