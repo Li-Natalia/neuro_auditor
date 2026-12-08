@@ -71,7 +71,7 @@ function NavContent({ onNavigate }: { onNavigate?: () => void }) {
       <Divider sx={{ my: 2 }} />
       <Box px={2}>
         <Typography variant="caption" color="text.secondary">
-          Версия 0.1.0
+          Версия 1.2
         </Typography>
       </Box>
     </Box>

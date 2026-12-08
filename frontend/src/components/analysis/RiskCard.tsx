@@ -1,6 +1,8 @@
 import { Card, CardContent, Box, Typography, Chip } from '@mui/material'
 import type { Risk } from '../../types/analysis.types'
 import { RISK_META } from '../../utils/constants'
+import { formatNumber } from '../../utils/formatters'
+import { getFieldLabelRu } from '../../utils/analysisLabels'
 
 interface Props {
   risk: Risk
@@ -36,8 +38,8 @@ export function RiskCard({ risk }: Props) {
         </Typography>
         {risk.metric && (
           <Typography variant="caption" color="text.secondary" display="block" mb={1}>
-            Показатель: {risk.metric} = {risk.value ?? '—'}
-            {risk.threshold !== undefined ? ` (норма: ${risk.threshold})` : ''}
+            Показатель: {getFieldLabelRu(risk.metric)} = {risk.value != null ? formatNumber(risk.value) : '—'}
+            {risk.threshold != null ? ` (ориентир: ${formatNumber(risk.threshold)})` : ''}
           </Typography>
         )}
         <Box

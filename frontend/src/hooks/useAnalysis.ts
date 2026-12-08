@@ -13,6 +13,7 @@ export function useAnalysis() {
     fetchByDocument: store.fetchByDocument,
     fetchSummary: store.fetchSummary,
     downloadReport: store.downloadReport,
+    clearCurrent: store.clearCurrent,
     clearError: store.clearError,
   }
 }

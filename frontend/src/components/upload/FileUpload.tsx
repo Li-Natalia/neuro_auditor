@@ -23,7 +23,7 @@ export function FileUpload() {
       const doc = await upload(selectedFile, template)
       notify(`Файл «${doc?.name}» загружен`, 'success')
       setSelectedFile(null)
-      navigate('/analysis')
+      navigate(doc?.id ? `/analysis?documentId=${doc.id}` : '/analysis')
     } catch {
       notify('Не удалось загрузить файл', 'error')
     } finally {

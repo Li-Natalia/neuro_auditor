@@ -8,7 +8,7 @@ export function ReportsPage() {
 
   useEffect(() => {
     void fetchDocuments()
-  }, [])
+  }, [fetchDocuments])
 
   return (
     <>

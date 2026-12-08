@@ -9,15 +9,20 @@ interface Props {
   onDelete?: (id: number) => void
 }
 
-const STATUS_COLOR: Record<string, 'default' | 'warning' | 'success' | 'error'> = {
-  uploaded: 'default',
-  processing: 'warning',
-  completed: 'success',
-  failed: 'error',
+const STATUS_META: Record<
+  string,
+  { label: string; color: 'default' | 'warning' | 'success' | 'error' }
+> = {
+  uploaded: { label: 'Загружен', color: 'default' },
+  processing: { label: 'Анализируется', color: 'warning' },
+  completed: { label: 'Готов', color: 'success' },
+  failed: { label: 'Ошибка', color: 'error' },
 }
 
 export function ReportCard({ document: doc, onDelete }: Props) {
   const navigate = useNavigate()
+  const statusMeta = STATUS_META[doc.status] ?? { label: doc.status, color: 'default' as const }
+
   return (
     <Card
       sx={{
@@ -42,15 +47,16 @@ export function ReportCard({ document: doc, onDelete }: Props) {
           </Box>
           <Chip
             size="small"
-            label={doc.status}
-            color={STATUS_COLOR[doc.status] ?? 'default'}
+            label={statusMeta.label}
+            color={statusMeta.color}
           />
         </Box>
         <Box display="flex" gap={1} mt={2}>
           <Button
             size="small"
             variant="outlined"
-            onClick={() => navigate('/analysis')}
+            disabled={doc.status !== 'completed'}
+            onClick={() => navigate(`/analysis?documentId=${doc.id}`)}
           >
             Открыть
           </Button>

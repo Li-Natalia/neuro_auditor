@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { analysisApi } from '../../api/analysisApi'
 import type { AnalysisResult, AnalysisSummary } from '../../types/analysis.types'
-import { getErrorMessage } from '../../utils/helpers'
+import { extractErrorMessage } from '../../utils/helpers'
 
 interface AnalysisState {
   list: AnalysisResult[]
@@ -14,6 +14,7 @@ interface AnalysisState {
   fetchByDocument: (documentId: number) => Promise<void>
   fetchSummary: () => Promise<void>
   downloadReport: (id: number) => Promise<Blob | undefined>
+  clearCurrent: () => void
   clearError: () => void
 }
 
@@ -30,27 +31,27 @@ export const useAnalysisStore = create<AnalysisState>((set) => ({
       const list = await analysisApi.list()
       set({ list, isLoading: false })
     } catch (e) {
-      set({ isLoading: false, error: getErrorMessage(e) })
+      set({ isLoading: false, error: await extractErrorMessage(e) })
     }
   },
 
   async fetchById(id) {
-    set({ isLoading: true, error: null })
+    set({ isLoading: true, error: null, current: null })
     try {
       const current = await analysisApi.getById(id)
       set({ current, isLoading: false })
     } catch (e) {
-      set({ isLoading: false, error: getErrorMessage(e) })
+      set({ isLoading: false, error: await extractErrorMessage(e) })
     }
   },
 
   async fetchByDocument(documentId) {
-    set({ isLoading: true, error: null })
+    set({ isLoading: true, error: null, current: null })
     try {
       const current = await analysisApi.getByDocument(documentId)
       set({ current, isLoading: false })
     } catch (e) {
-      set({ isLoading: false, error: getErrorMessage(e) })
+      set({ isLoading: false, error: await extractErrorMessage(e) })
     }
   },
 
@@ -60,16 +61,21 @@ export const useAnalysisStore = create<AnalysisState>((set) => ({
       const summary = await analysisApi.summary()
       set({ summary, isLoading: false })
     } catch (e) {
-      set({ isLoading: false, error: getErrorMessage(e) })
+      set({ isLoading: false, error: await extractErrorMessage(e) })
     }
   },
 
   async downloadReport(id) {
+    set({ error: null })
     try {
       return await analysisApi.downloadReport(id)
     } catch (e) {
-      set({ error: getErrorMessage(e) })
+      set({ error: await extractErrorMessage(e, 'Не удалось скачать отчёт') })
     }
+  },
+
+  clearCurrent() {
+    set({ current: null })
   },
 
   clearError() {

@@ -13,7 +13,7 @@ export function ReportDetails({ result }: Props) {
   const { downloadReport } = useAnalysis()
   const { notify } = useThemeStore()
 
-  const balanceRows = [
+  const balanceRows: ReadonlyArray<readonly [string, number | null | undefined]> = [
     ['Всего активов', result.balanceSheet.totalAssets],
     ['Оборотные активы', result.balanceSheet.currentAssets],
     ['Внеоборотные активы', result.balanceSheet.nonCurrentAssets],
@@ -21,10 +21,21 @@ export function ReportDetails({ result }: Props) {
     ['Запасы', result.balanceSheet.inventory],
     ['Денежные средства', result.balanceSheet.cash],
     ['Совокупные обязательства', result.balanceSheet.totalLiabilities],
+    ['Краткосрочные обязательства', result.balanceSheet.currentLiabilities],
     ['Капитал', result.balanceSheet.equity],
-  ] as const
+  ]
 
-  const ratioRows: Array<[string, number, string?]> = [
+  const incomeRows: ReadonlyArray<readonly [string, number | null | undefined]> = [
+    ['Выручка', result.incomeStatement.revenue],
+    ['Себестоимость', result.incomeStatement.costOfSales],
+    ['Валовая прибыль', result.incomeStatement.grossProfit],
+    ['Операционные расходы', result.incomeStatement.operatingExpenses],
+    ['Операционная прибыль', result.incomeStatement.operatingProfit],
+    ['Проценты к уплате', result.incomeStatement.interestExpense],
+    ['Чистая прибыль', result.incomeStatement.netProfit],
+  ]
+
+  const ratioRows: Array<[string, number | null | undefined, string?]> = [
     ['Коэффициент текущей ликвидности', result.ratios.currentRatio, '≥ 1.5'],
     ['Коэффициент быстрой ликвидности', result.ratios.quickRatio, '≥ 1.0'],
     ['ROA (рентаб. активов)', result.ratios.roa, '—'],
@@ -69,7 +80,25 @@ export function ReportDetails({ result }: Props) {
             {balanceRows.map(([label, value]) => (
               <TableRow key={label}>
                 <TableCell>{label}</TableCell>
-                <TableCell align="right">{formatNumber(value ?? 0)}</TableCell>
+                <TableCell align="right">{formatNumber(value)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+
+        <Typography variant="subtitle2" mb={1}>Отчёт о прибылях и убытках (ОПиУ)</Typography>
+        <Table size="small" sx={{ mb: 3 }}>
+          <TableHead>
+            <TableRow>
+              <TableCell>Показатель</TableCell>
+              <TableCell align="right">Значение</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {incomeRows.map(([label, value]) => (
+              <TableRow key={label}>
+                <TableCell>{label}</TableCell>
+                <TableCell align="right">{formatNumber(value)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -81,7 +110,7 @@ export function ReportDetails({ result }: Props) {
             <TableRow>
               <TableCell>Показатель</TableCell>
               <TableCell align="right">Значение</TableCell>
-              <TableCell align="right">Норма</TableCell>
+              <TableCell align="right">Ориентир</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -98,6 +127,9 @@ export function ReportDetails({ result }: Props) {
             ))}
           </TableBody>
         </Table>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+          Указанные пороговые значения носят демонстрационный характер и не универсальны для всех отраслей.
+        </Typography>
       </CardContent>
     </Card>
   )
