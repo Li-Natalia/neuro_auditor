@@ -17,6 +17,7 @@ interface Props {
   mode: ChatMode
   onModeChange: (mode: ChatMode) => void
   codeInterpreterAvailable: boolean
+  disabled?: boolean
 }
 
 const MODE_HINTS: Record<ChatMode, string> = {
@@ -34,8 +35,12 @@ export function DocumentContext({
   mode,
   onModeChange,
   codeInterpreterAvailable,
+  disabled = false,
 }: Props) {
+  const completedDocuments = documents.filter((d) => d.status === 'completed')
   const hasDocument = value !== undefined
+  const selectValue =
+    value !== undefined && completedDocuments.some((d) => d.id === value) ? value : ''
 
   return (
     <Box>
@@ -44,13 +49,14 @@ export function DocumentContext({
         select
         size="small"
         fullWidth
-        value={value ?? ''}
+        disabled={disabled}
+        value={selectValue}
         onChange={(e) => onChange(e.target.value ? Number(e.target.value) : undefined)}
         SelectProps={{ displayEmpty: true }}
         sx={{ mt: 0.5 }}
       >
         <MenuItem value="">Без контекста</MenuItem>
-        {documents.map((d) => (
+        {completedDocuments.map((d) => (
           <MenuItem key={d.id} value={d.id}>
             {d.name}
           </MenuItem>
@@ -65,6 +71,7 @@ export function DocumentContext({
           <ToggleButtonGroup
             exclusive
             size="small"
+            disabled={disabled}
             value={mode}
             onChange={(_e, next: ChatMode | null) => {
               // Re-clicking the selected button yields null; keep the current mode.
@@ -77,7 +84,7 @@ export function DocumentContext({
             {/* A disabled button emits no pointer events, so the Tooltip needs a wrapper. */}
             <Tooltip title={hasDocument ? '' : 'Выберите документ'}>
               <Box component="span" sx={{ display: 'inline-flex' }}>
-                <ToggleButton value="code_interpreter" disabled={!hasDocument}>
+                <ToggleButton value="code_interpreter" disabled={disabled || !hasDocument}>
                   Расчёт по файлу
                 </ToggleButton>
               </Box>

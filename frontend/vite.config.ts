@@ -19,6 +19,9 @@ export default defineConfig({
         // set VITE_PROXY_TARGET=http://backend:8000 there. Defaults to localhost for local dev.
         target: process.env.VITE_PROXY_TARGET || 'http://localhost:8000',
         changeOrigin: true,
+        // Match long-running Code Interpreter requests (backend timeout: 300 s, client: 330 s).
+        timeout: 360_000,
+        proxyTimeout: 360_000,
       },
     },
   },
