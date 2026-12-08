@@ -6,6 +6,7 @@ export function useChat() {
     sessions: store.sessions,
     activeSession: store.activeSession,
     isStreaming: store.isStreaming,
+    downloadingFileId: store.downloadingFileId,
     error: store.error,
     mode: store.mode,
     codeInterpreterAvailable: store.codeInterpreterAvailable,
@@ -15,6 +16,8 @@ export function useChat() {
     startNewSession: store.startNewSession,
     selectSession: store.selectSession,
     sendMessage: store.sendMessage,
+    retryMessage: store.retryMessage,
+    dismissFailedMessage: store.dismissFailedMessage,
     downloadArtifact: store.downloadArtifact,
     clearError: store.clearError,
   }

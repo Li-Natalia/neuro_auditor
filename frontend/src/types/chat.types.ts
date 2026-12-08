@@ -18,6 +18,8 @@ export interface ChatArtifact {
   filename: string
 }
 
+export type ChatMessageStatus = 'sent' | 'failed'
+
 export interface ChatMessage {
   id: string
   role: MessageRole
@@ -25,19 +27,21 @@ export interface ChatMessage {
   createdAt: string
   mode?: AnsweredMode
   artifacts?: ChatArtifact[]
+  status?: ChatMessageStatus
+  errorMessage?: string
 }
 
 export interface ChatSession {
   id: string
   title: string
-  documentId?: number
+  documentId?: number | null
   createdAt: string
   messages: ChatMessage[]
 }
 
 export interface ChatRequest {
   message: string
-  documentId?: number
+  documentId?: number | null
   sessionId?: string
   mode?: ChatMode
 }
@@ -57,7 +61,7 @@ export interface ChatCapabilities {
 export const SUGGESTED_QUESTIONS = [
   'Как изменилась выручка за последний год?',
   'Какие риски выявлены в отчетности?',
-  'Сравни показатели ликвидности с нормативами',
-  'Оцени вероятность банкротства по отчетности',
+  'Сравни показатели ликвидности с ориентирами',
+  'Проверь долговую нагрузку и основные риски',
   'Какова динамика чистой прибыли?',
 ] as const

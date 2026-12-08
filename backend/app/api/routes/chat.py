@@ -46,7 +46,13 @@ async def chat(
     current_user: User = Depends(get_current_user),
 ):
     result = await chat_service.ask(
-        db, current_user, data.message, data.documentId, data.sessionId, mode=data.mode
+        db,
+        current_user,
+        data.message,
+        data.documentId,
+        data.sessionId,
+        mode=data.mode,
+        document_id_provided="documentId" in data.model_fields_set,
     )
     return ChatResponse(**result)
 

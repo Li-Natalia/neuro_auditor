@@ -45,6 +45,19 @@ def risk_heatmap(analyses: list[Any]) -> dict[str, int]:
     return counts
 
 
-def detect(balance: dict, income: dict, ratios: dict) -> list[dict]:
+def detect(
+    balance: dict,
+    income: dict,
+    ratios: dict,
+    *,
+    missing_fields: list[str] | None = None,
+    is_incomplete: bool = False,
+) -> list[dict]:
     """Convenience wrapper around the processors risk analyzer."""
-    return detect_risks(balance, income, ratios)
+    return detect_risks(
+        balance,
+        income,
+        ratios,
+        missing_fields=missing_fields,
+        is_incomplete=is_incomplete,
+    )

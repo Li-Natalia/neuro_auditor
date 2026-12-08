@@ -1,30 +1,60 @@
 import { useEffect, useState } from 'react'
-import { Typography, Box, MenuItem, TextField, Grid } from '@mui/material'
+import { useSearchParams } from 'react-router-dom'
+import { Typography, Box, MenuItem, TextField, Grid, Alert } from '@mui/material'
 import { AnalysisResults } from '../../components/analysis/AnalysisResults'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { useFileUpload } from '../../hooks/useFileUpload'
 import LoadingSpinner from '../../components/common/LoadingSpinner/LoadingSpinner'
 
 export function AnalysisPage() {
-  const analysis = useAnalysis()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const {
+    current,
+    error,
+    isLoading,
+    fetchList,
+    fetchByDocument,
+    clearCurrent,
+    clearError,
+  } = useAnalysis()
   const { documents, fetchDocuments } = useFileUpload()
-  const [selectedDocumentId, setSelectedDocumentId] = useState<number | ''>('')
+
+  const urlDocIdRaw = searchParams.get('documentId')
+  const parsedUrlDocId: number | '' =
+    urlDocIdRaw !== null && /^\d+$/.test(urlDocIdRaw) ? Number(urlDocIdRaw) : ''
+
+  const [selectedDocumentId, setSelectedDocumentId] = useState<number | ''>(parsedUrlDocId)
 
   useEffect(() => {
     void fetchDocuments()
-    void analysis.fetchList()
-  }, [])
+    void fetchList()
+  }, [fetchDocuments, fetchList])
+
+  useEffect(() => {
+    setSelectedDocumentId(parsedUrlDocId)
+    if (parsedUrlDocId !== '') {
+      void fetchByDocument(parsedUrlDocId)
+    } else {
+      clearCurrent()
+      clearError()
+    }
+  }, [parsedUrlDocId, fetchByDocument, clearCurrent, clearError])
 
   const handleSelect = (id: number | '') => {
     setSelectedDocumentId(id)
     if (id !== '') {
-      void analysis.fetchByDocument(Number(id))
+      setSearchParams({ documentId: String(id) })
     } else {
-      analysis.clearError()
+      setSearchParams({})
+      clearCurrent()
+      clearError()
     }
   }
 
-  const completedDocs = documents.filter((d) => d.analysisId)
+  const completedDocs = documents.filter((d) => d.status === 'completed' || Boolean(d.analysisId))
+  const selectValue = completedDocs.some((d) => d.id === selectedDocumentId)
+    ? selectedDocumentId
+    : ''
 
   return (
     <>
@@ -36,7 +66,7 @@ export function AnalysisPage() {
           <TextField
             select
             label="Выберите документ"
-            value={selectedDocumentId}
+            value={selectValue}
             onChange={(e) => handleSelect(e.target.value === '' ? '' : Number(e.target.value))}
             fullWidth
           >
@@ -50,11 +80,17 @@ export function AnalysisPage() {
         </Grid>
       </Grid>
 
+      {error && (
+        <Alert severity="error" onClose={clearError} sx={{ mt: 2, borderRadius: 2 }}>
+          {error}
+        </Alert>
+      )}
+
       <Box mt={3}>
-        {analysis.isLoading ? (
+        {isLoading ? (
           <LoadingSpinner message="Анализируем отчет..." />
         ) : (
-          <AnalysisResults result={analysis.current} />
+          <AnalysisResults result={selectedDocumentId !== '' ? current : null} />
         )}
       </Box>
     </>

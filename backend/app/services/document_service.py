@@ -5,13 +5,14 @@ import logging
 import os
 
 import aiofiles
-from fastapi import UploadFile
+from fastapi import HTTPException, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.yandex_client import get_yandex_client, yandex_configured
 from app.core.config import settings
+from app.models.chat_history import ChatSession
 from app.models.document import Document, DocumentStatus, DocumentTemplate
 from app.models.user import User
 from app.services.analysis_service import process_document
@@ -26,16 +27,31 @@ async def save_upload(
     validate_upload_file(file)
     storage_path = safe_storage_path(settings.UPLOAD_DIR, file.filename or "upload.xlsx")
 
-    async with aiofiles.open(str(storage_path), "wb") as out:
-        while chunk := await file.read(1024 * 1024):
-            await out.write(chunk)
+    total_bytes = 0
+    max_bytes = settings.max_upload_size_bytes
+    try:
+        async with aiofiles.open(str(storage_path), "wb") as out:
+            while chunk := await file.read(1024 * 1024):
+                total_bytes += len(chunk)
+                if total_bytes > max_bytes:
+                    raise HTTPException(
+                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        detail=f"Файл слишком большой. Максимум {settings.MAX_UPLOAD_SIZE_MB} МБ",
+                    )
+                await out.write(chunk)
+    except Exception:
+        try:
+            os.remove(storage_path)
+        except OSError:
+            pass
+        raise
 
     doc = Document(
         name=file.filename or "document",
         original_filename=file.filename or "document",
         template=template,
         status=DocumentStatus.uploaded,
-        file_size=file.size or 0,
+        file_size=total_bytes,
         file_path=str(storage_path),
         uploaded_by_id=user.id,
     )
@@ -77,6 +93,13 @@ async def delete_document(db: AsyncSession, document_id: int, user: User) -> boo
         return False
     file_path = doc.file_path
     yc_file_id = doc.yc_file_id
+    # Clear dialog chain pointers on chat sessions attached to this document so they
+    # don't retain stale Yandex Responses API context after the document is deleted.
+    await db.execute(
+        update(ChatSession)
+        .where(ChatSession.document_id == doc.id)
+        .values(last_response_id=None)
+    )
     # ORM delete so cascade rules apply (analysis + risks go with the document,
     # chat sessions are detached). A Core bulk delete would bypass them.
     await db.delete(doc)

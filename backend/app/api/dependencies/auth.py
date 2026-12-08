@@ -1,6 +1,4 @@
 """Authentication / authorization dependencies."""
-from typing import Sequence
-
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select

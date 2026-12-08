@@ -1,10 +1,10 @@
 """Picks the chat mode for ``mode="auto"`` — without an extra model call.
 
 The fast path (an answer from the document's precomputed figures and risks) is the
-default: it responds in a second and costs one short YandexGPT request. Code Interpreter
-takes 1–3 minutes and runs a large model plus code execution, so "auto" routes to it only
-when the question clearly needs the workbook itself: a file, a table, a chart, an export,
-or a recalculation / check "по файлу".
+default: it responds in seconds with one Yandex AI Studio request. Code Interpreter
+runs Python in a sandboxed container and may take 1–3 minutes, so "auto" routes to it
+only when the question clearly needs the workbook itself: a file, a table, a chart,
+an export, or a recalculation / check "по файлу".
 """
 from __future__ import annotations
 

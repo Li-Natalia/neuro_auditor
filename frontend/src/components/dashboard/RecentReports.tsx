@@ -45,15 +45,18 @@ export function RecentReports({ documents }: Props) {
           )}
           {recent.map((doc) => {
             const status = STATUS_LABELS[doc.status] ?? STATUS_LABELS.uploaded
+            const isCompleted = doc.status === 'completed'
             return (
               <ListItem
                 key={doc.id}
                 sx={{
                   borderRadius: 2,
-                  '&:hover': { bgcolor: 'action.hover' },
-                  cursor: 'pointer',
+                  '&:hover': isCompleted ? { bgcolor: 'action.hover' } : undefined,
+                  cursor: isCompleted ? 'pointer' : 'default',
                 }}
-                onClick={() => navigate(`/analysis`)}
+                onClick={() => {
+                  if (isCompleted) navigate(`/analysis?documentId=${doc.id}`)
+                }}
               >
                 <ListItemText
                   primary={doc.name}
