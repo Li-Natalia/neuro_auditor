@@ -20,8 +20,9 @@ htmlcov/
 media/
 *.log
 
-# VCS / editor
+# VCS / editor / OS
 .git/
 .gitignore
 .idea/
 .vscode/
+.DS_Store
