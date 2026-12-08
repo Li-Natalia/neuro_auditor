@@ -5,7 +5,7 @@ import logging
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.analysis import Analysis
@@ -84,6 +84,72 @@ async def get_summary(db: AsyncSession, user) -> dict[str, Any]:
     }
 
 
+def analyze_workbook(file_path: str) -> dict[str, Any]:
+    """Run the full parse -> ratios -> risks -> summary pipeline for an Excel workbook."""
+    from app.processors.excel_parser import parse_workbook
+    from app.processors.financial_analyzer import build_summary, compute_ratios
+    from app.services.risk_detection import detect as detect_risks
+
+    parsed = parse_workbook(file_path)
+    meta = parsed.get("meta") or {}
+    ratios = compute_ratios(parsed["balance"], parsed["income"])
+    risks_data = detect_risks(
+        parsed["balance"],
+        parsed["income"],
+        ratios,
+        missing_fields=meta.get("missingFields"),
+        is_incomplete=bool(meta.get("isIncomplete")),
+    )
+    summary = build_summary(
+        parsed["balance"],
+        parsed["income"],
+        ratios,
+        period=meta.get("period"),
+        meta=meta,
+    )
+    return {
+        "balance": parsed["balance"],
+        "income": parsed["income"],
+        "cashflow": parsed["cashflow"],
+        "ratios": ratios,
+        "risks": risks_data,
+        "summary": summary,
+        "meta": meta,
+    }
+
+
+def store_analysis(db, doc: Document, result: dict[str, Any]) -> Analysis:
+    """Persist an analysis result and its risks for ``doc`` inside the current session."""
+    analysis = Analysis(
+        document_id=doc.id,
+        balance_sheet=result["balance"],
+        income_statement=result["income"],
+        cash_flow_statement=result["cashflow"],
+        ratios=result["ratios"],
+        meta=result["meta"],
+        summary=result["summary"],
+    )
+    db.add(analysis)
+    db.flush()
+    for r in result["risks"]:
+        db.add(
+            Risk(
+                analysis_id=analysis.id,
+                level=r["level"],
+                title=r["title"],
+                description=r["description"],
+                recommendation=r["recommendation"],
+                metric=r.get("metric"),
+                value=r.get("value"),
+                threshold=r.get("threshold"),
+            )
+        )
+    doc.status = DocumentStatus.completed
+    doc.processing_progress = 100.0
+    doc.analysis = analysis
+    return analysis
+
+
 async def process_document(document_id: int, use_celery: bool = True) -> dict:
     """Run analysis for a document, preferring Celery when available.
 
@@ -106,62 +172,24 @@ async def process_document(document_id: int, use_celery: bool = True) -> dict:
 def _process_document_sync(document_id: int) -> dict:
     from sqlalchemy.orm import Session
 
-    from app.models.analysis import Analysis as AnalysisModel
-    from app.models.document import Document as DocumentModel
-    from app.models.risk import Risk as RiskModel
-    from app.processors.excel_parser import parse_workbook
-    from app.processors.financial_analyzer import build_summary, compute_ratios
-    from app.processors.risk_analyzer import detect_risks
-
     with Session(_get_sync_engine()) as db:
-        doc = db.get(DocumentModel, document_id)
+        doc = db.get(Document, document_id)
         if not doc:
             return {"status": "not_found"}
         doc.status = DocumentStatus.processing
         doc.processing_progress = 50.0
         db.commit()
         try:
-            parsed = parse_workbook(doc.file_path)
-            ratios = compute_ratios(parsed["balance"], parsed["income"])
-            risks_data = detect_risks(parsed["balance"], parsed["income"], ratios)
-            summary = build_summary(
-                parsed["balance"],
-                parsed["income"],
-                ratios,
-                period=parsed.get("meta", {}).get("period"),
-            )
-
-            analysis = AnalysisModel(
-                document_id=doc.id,
-                balance_sheet=parsed["balance"],
-                income_statement=parsed["income"],
-                cash_flow_statement=parsed["cashflow"],
-                ratios=ratios,
-                summary=summary,
-            )
-            db.add(analysis)
-            db.flush()
-            for r in risks_data:
-                db.add(
-                    RiskModel(
-                        analysis_id=analysis.id,
-                        level=r["level"],
-                        title=r["title"],
-                        description=r["description"],
-                        recommendation=r["recommendation"],
-                        metric=r.get("metric"),
-                        value=r.get("value"),
-                        threshold=r.get("threshold"),
-                    )
-                )
-            doc.status = DocumentStatus.completed
-            doc.processing_progress = 100.0
-            doc.analysis = analysis
+            result = analyze_workbook(doc.file_path)
+            analysis = store_analysis(db, doc, result)
             db.commit()
             return {"status": "completed", "analysis_id": analysis.id}
         except Exception as exc:  # noqa: BLE001
             db.rollback()
-            doc.status = DocumentStatus.failed
-            doc.error_message = str(exc)
-            db.commit()
+            doc = db.get(Document, document_id)
+            if doc:
+                doc.status = DocumentStatus.failed
+                doc.error_message = str(exc)
+                doc.processing_progress = 0.0
+                db.commit()
             return {"status": "failed", "error": str(exc)}

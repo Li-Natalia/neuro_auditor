@@ -1,7 +1,7 @@
 """Financial analysis result model (stores parsed figures + ratios + risks)."""
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, JSON, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -12,6 +12,9 @@ if TYPE_CHECKING:
     from app.models.document import Document
     from app.models.risk import Risk
 
+# Compiles to JSONB on PostgreSQL and JSON on SQLite (for in-memory tests).
+_JSON = JSON().with_variant(JSONB(), "postgresql")
+
 
 class Analysis(Base, TimestampMixin):
     __tablename__ = "analyses"
@@ -21,10 +24,13 @@ class Analysis(Base, TimestampMixin):
         ForeignKey("documents.id", ondelete="CASCADE"), nullable=False
     )
 
-    balance_sheet: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    income_statement: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    cash_flow_statement: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    ratios: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    balance_sheet: Mapped[dict[str, Any]] = mapped_column(_JSON, nullable=False, default=dict)
+    income_statement: Mapped[dict[str, Any]] = mapped_column(_JSON, nullable=False, default=dict)
+    cash_flow_statement: Mapped[dict[str, Any]] = mapped_column(_JSON, nullable=False, default=dict)
+    ratios: Mapped[dict[str, Any]] = mapped_column(_JSON, nullable=False, default=dict)
+    meta: Mapped[dict[str, Any]] = mapped_column(
+        _JSON, nullable=False, default=dict, server_default="{}"
+    )
     summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
     document: Mapped["Document"] = relationship("Document", back_populates="analysis")
